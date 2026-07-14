@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>郵件隔離防護 - 放行管理系統</title>
+<style>
+:root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --success: #10b981;
+    --error: #ef4444;
+    --text-main: #1f2937;
+    --text-muted: #6b7280;
+    --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg-gradient);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: var(--text-main);
+    overflow: hidden;
+}
+
+/* 專業質感的 Glassmorphism 容器 */
+.container {
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    padding: 40px;
+    border-radius: 24px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(255, 255, 255, 0.1) inset;
+    width: 460px;
+    position: relative;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+}
+
+.container:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 30px 50px rgba(0, 0, 0, 0.5);
+}
+
+/* 頂部標題區優化 */
+.header-zone {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.system-badge {
+    display: inline-block;
+    background: rgba(37, 99, 213, 0.1);
+    color: var(--primary);
+    padding: 6px 14px;
+    border-radius: 50px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+}
+
+h2 {
+    font-size: 26px;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.5px;
+}
+
+.subtitle {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    line-height: 1.5;
+}
+
+.example-box {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: monospace;
+    font-size: 11px;
+    color: #475569;
+    word-break: break-all;
+    margin-top: 10px;
+}
+
+/* 表單元件設計 */
+.form-group {
+    margin-bottom: 22px;
+    position: relative;
+}
+
+.form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 8px;
+    text-align: left;
+}
+
+input, select {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid #cbd5e1;
+    font-size: 15px;
+    color: #0f172a;
+    background-color: #fff;
+    transition: all 0.25s ease;
+}
+
+input:focus, select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(37, 99, 213, 0.15);
+    outline: none;
+}
+
+/* 貼上區塊的智慧提示高亮 */
+input#param {
+    border-color: #94a3b8;
+    background-color: #f8fafc;
+}
+input#param:focus {
+    background-color: #fff;
+}
+
+/* 按鈕美化與微互動 */
+button {
+    width: 100%;
+    padding: 15px;
+    font-size: 16px;
+    font-weight: 600;
+    border: none;
+    border-radius: 12px;
+    background: var(--primary);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(37, 99, 213, 0.3);
+    transition: all 0.2s ease;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+}
+
+button:hover {
+    background: var(--primary-hover);
+    box-shadow: 0 6px 20px rgba(37, 99, 213, 0.4);
+    transform: translateY(-1px);
+}
+
+button:active {
+    transform: translateY(1px);
+}
+
+/* 狀態訊息樣式優化 */
+#msg {
+    margin-top: 20px;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 12px;
+    border-radius: 10px;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(5px);
+    transition: all 0.3s ease;
+    display: none;
+}
+
+#msg.show {
+    opacity: 1;
+    transform: translateY(0);
+    display: block;
+}
+
+.status-processing {
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+
+.status-success {
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+
+.status-error {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+}
+
+/* 精緻的信件放行動畫 */
+.animation-layer {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 100;
+}
+
+.envelope {
+    position: absolute;
+    left: 50%;
+    bottom: 40px;
+    width: 44px;
+    height: 30px;
+    margin-left: -22px;
+    background: #fff;
+    border: 2px solid var(--primary);
+    border-radius: 4px;
+    opacity: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 14px;
+}
+
+.envelope::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 0; height: 0;
+    border-left: 20px solid transparent;
+    border-right: 20px solid transparent;
+    border-top: 14px solid var(--primary);
+    transform: translateY(0);
+}
+
+@keyframes modernFly {
+    0% { transform: translateY(0) scale(0.8) rotate(0deg); opacity: 0; }
+    15% { transform: translateY(-20px) scale(1.1) rotate(-5deg); opacity: 1; }
+    85% { transform: translateY(-220px) scale(1) rotate(5deg); opacity: 1; }
+    100% { transform: translateY(-280px) scale(0.5) rotate(15deg); opacity: 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-zone">
+        <span class="system-badge">SECURITY GATEWAY</span>
+        <h2>隔離郵件放行</h2>
+        <p class="subtitle">請將隔離報告中的放行網址或參數複製並貼上到下方輸入框，系統將會為您精準辨識並執行安全放行。</p>
+        <div class="example-box">
+            KEY=l18hzbpflp&RCPT=jason.liu@&s%5b2%5d=1
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label class="form-label" for="param">步驟 1：貼上放行參數串</label>
+        <input type="text" id="param" placeholder="請在此處按 Ctrl+V 貼上參數串..." oninput="autoParseParseParams()">
+    </div>
+
+    <div class="form-group">
+        <label class="form-label" for="INDEX">步驟 2：確認放行郵件序號 (自動辨識)</label>
+        <select id="INDEX" name="INDEX">
+            <option value="1">第 1 封郵件 (s[1])</option>
+            <option value="2">第 2 封郵件 (s[2])</option>
+            <option value="3">第 3 封郵件 (s[3])</option>
+            <option value="4">第 4 封郵件 (s[4])</option>
+            <option value="5">第 5 封郵件 (s[5])</option>
+        </select>
+    </div>
+
+    <button onclick="release()">
+        <span>⚡</span> 安全放行驗證
+    </button>
+
+    <div id="msg"></div>
+</div>
+
+<div class="animation-layer">
+    <div class="envelope" id="envelope">✉️</div>
+</div>
+
+<script>
+// 💡 核心優化：當使用者貼上字串時，自動解析 KEY、RCPT 以及「這是第幾封 (s[x])」
+function autoParseParseParams() {
+    const paramStr = document.getElementById("param").value.trim();
+    if(!paramStr) return;
+
+    // 將可能帶有完整 URL 的部分過濾，只取 query 字串
+    let queryString = paramStr;
+    if (paramStr.includes('?')) {
+        queryString = paramStr.split('?')[1];
+    }
+
+    const searchParams = new URLSearchParams(queryString);
+    
+    // 智慧偵測 s[1], s[2], s[3]... 的存在
+    // 因為 URLSearchParams 可以直接透過 s[1] 這種 Key 取值
+    let detectedIndex = "1"; // 預設第一封
+    
+    for (let i = 1; i <= 10; i++) {
+        if (searchParams.has(`s[${i}]`)) {
+            detectedIndex = i.toString();
+            break;
+        }
+    }
+
+    // 將自動辨識到的序號同步更新到下拉選單上
+    const selectEl = document.getElementById("INDEX");
+    selectEl.value = detectedIndex;
+}
+
+function release() {
+    const paramStr = document.getElementById("param").value.trim();
+    
+    let queryString = paramStr;
+    if (paramStr.includes('?')) {
+        queryString = paramStr.split('?')[1];
+    }
+    
+    const searchParams = new URLSearchParams(queryString);
+    const key = searchParams.get("KEY");
+    const rcpt = searchParams.get("RCPT");
+    const mailIndex = document.getElementById("INDEX").value; // 最終以畫面上選單的為主，保留最高彈性
+    
+    const msgEl = document.getElementById("msg");
+
+    if(!key || !rcpt){
+        showStatus("⚠️ 解析失敗：未偵測到有效的 KEY 或 RCPT 參數，請確認複製內容。", "status-error");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("KEY", key);
+    formData.append("RCPT", rcpt);
+    formData.append("INDEX", mailIndex); // 將指定的 INDEX 派發給後端
+
+    showStatus("⌛ 安全連線建立中，正在嘗試放行...", "status-processing");
+
+    fetch("/api/release", { method: "POST", body: formData })
+    .then(r => r.json())
+    .then(d => {
+        if(d.success){
+            showStatus(d.message, "status-success");
+
+            // 觸發全新的飛出動畫
+            const env = document.getElementById("envelope");
+            env.style.animation = "modernFly 1.2s cubic-bezier(0.25, 1, 0.5, 1) forwards";
+
+            setTimeout(() => {
+                env.style.animation = "";
+            }, 1200);
+
+        } else {
+            showStatus(`❌ 放行終止：${d.message}`, "status-error");
+        }
+    })
+    .catch(err => {
+        showStatus("❌ 系統連線異常：" + err, "status-error");
+    });
+}
+
+function showStatus(text, className) {
+    const msgEl = document.getElementById("msg");
+    msgEl.innerText = text;
+    msgEl.className = `show ${className}`;
+}
+</script>
+
+</body>
+</html>
